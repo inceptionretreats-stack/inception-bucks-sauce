@@ -33,8 +33,23 @@ React 19.3.0, React DOM 19.3.0, Vite 8.3.4, and the React Vite plugin 6.1.2 are 
 
 ## Intentional differences
 
-The recipe tiles use locally stored photographic poster images with serving-idea dialogs instead of downloading the original social-video streams. Real checkout, store lookup, contact and wholesale services are outside this local recreation.
+Recipe tiles use locally encoded, silent seven-second excerpts of the original media. They play only while visible, pause offscreen or in hidden tabs, and use still posters with reduced motion. Serving dialogs remain available. Real checkout, store lookup, contact and wholesale services are outside this local recreation.
 
 ## Asset provenance
 
-Product bottles, fruit photographs, ingredient icons, deer logo, food poster images and the two font files were obtained from the official site's publicly served imagery/font assets. Source hosts: `buckssauce.com`, `images.prismic.io/buckssauce`, and `buckssauce.cdn.prismic.io/buckssauce`. These assets belong to their respective owners. This project is an independent portfolio recreation, not the official Bucks Sauce store.
+Product bottles, fruit photographs, ingredient icons, deer logo, food poster images, short silent recipe-video excerpts and the two font files were obtained from the official site's publicly served imagery/font assets. Source hosts: `buckssauce.com`, `images.prismic.io/buckssauce`, and `buckssauce.cdn.prismic.io/buckssauce`. These assets belong to their respective owners. This project is an independent portfolio recreation, not the official Bucks Sauce store.
+
+## Motion fidelity update
+
+The original live site was inspected in Chrome at initial load and across its scroll range. The full 26.8-second supplied recording was sampled at 2 fps to identify transition order and intermediate poses.
+
+- Concentric-color loading reveal, logo with orbiting fruit, clipped headline entry and a full bottle-carousel hero with directional transitions, arrows, keyboard control and touch swipes.
+- Pointer-reactive fruit characters, blinking eyes and bottle tilt; character loops pause when their scenes leave the viewport.
+- Progressive 3D word unrolling, reversible scroll-driven fruit parallax, and desktop ingredient panels that pin and advance through all four qualities.
+- Scroll-collapsing header with the original antler mark, rolling navigation labels, product-bottle entrance/hover choreography and sliding product controls.
+- Keyed pack selections spring into place, rearrange smoothly on removal and seal the completed trio.
+- Arched story heading and a pinned, curved 01 → 02 → 03 story track rather than three static columns.
+- Visible-only local recipe clips and a contextual pointer cursor.
+- Reduced motion shows readable static content and removes the long pin ranges, character loops and video autoplay. Phone layouts use a natural document flow for ingredients and stories.
+
+Motion uses native CSS, Pointer Events, IntersectionObserver and event-scheduled requestAnimationFrame. No animation dependency was added.

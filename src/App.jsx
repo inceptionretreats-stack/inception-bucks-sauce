@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import Hero, { IntroLoader, NaturalIntro, FruitCharacter, RollText } from './Hero.jsx';
+import useScrollChoreography from './motion.js';
 
 const A = '/assets/';
 const PRODUCTS = [
@@ -60,8 +62,10 @@ function BottleGhost() {
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [openQuality, setOpenQuality] = useState(3);
+  const [openQuality, setOpenQuality] = useState(0);
   const [selected, setSelected] = useState([]);
+  const selectionId = useRef(0);
+  useScrollChoreography(setOpenQuality);
   const [cart, setCart] = useState(readCart);
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -73,7 +77,7 @@ export default function App() {
 
   useEffect(() => { try { localStorage.setItem('bucks-demo-cart', JSON.stringify(cart)); } catch { /* Cart still works for this visit. */ } }, [cart]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 3500); return () => clearTimeout(timer); }, [notice]);
-  useEffect(() => { const timer = setTimeout(() => setSplash(false), 800); return () => clearTimeout(timer); }, []);
+  useEffect(() => { const timer = setTimeout(() => setSplash(false), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1900); return () => clearTimeout(timer); }, []);
   useEffect(() => {
     if (!menuOpen) return;
     const close = event => { if (event.key === 'Escape') { setMenuOpen(false); document.getElementById('menu-toggle')?.focus(); } };
@@ -93,9 +97,13 @@ export default function App() {
   }
   function changeQuantity(key, change) { setCart(current => current.map(line => line.key === key ? { ...line, quantity: Math.min(99, line.quantity + change) } : line).filter(line => line.quantity > 0)); }
   function openInfo(kind) { setMenuOpen(false); setDialog({ kind }); }
+  function chooseBottle(id) {
+    const choice = { id, key: ++selectionId.current };
+    setSelected(current => current.length < 3 ? [...current, choice] : current);
+  }
   function addPack() {
     if (selected.length !== 3) return;
-    addToCart('pack', selected);
+    addToCart('pack', selected.map(item => item.id));
     setSelected([]);
     setDialog({ kind: 'cart' });
   }
@@ -112,46 +120,43 @@ export default function App() {
 
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
-    {splash && <div className="intro-splash" aria-hidden="true"><div><div /></div></div>}
-    <header className="site-header">
-      <a className="brand" href="#top" aria-label="Bucks Sauce home" onClick={() => setMenuOpen(false)}><img src={`${A}logo.svg`} alt="Bucks Sauce" width="118" height="142" /></a>
+    {splash && <IntroLoader />}
+    <header className="site-header" data-ready={!splash}>
+      <a className="brand" href="#top" aria-label="Bucks Sauce home" onClick={() => setMenuOpen(false)}><span className="brand-full"><img src={`${A}logo.svg`} alt="Bucks Sauce" width="118" height="142" /></span><span className="brand-antlers" aria-hidden="true"><img src={`${A}antlers.svg`} alt="" width="118" height="142" /></span></a>
       <nav id="main-navigation" className={`nav-links ${menuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
-        <a href="#shop" onClick={() => setMenuOpen(false)}>Shop</a>
-        <button onClick={() => openInfo('wholesale')}>Wholesale</button>
-        <a href="#story" onClick={() => setMenuOpen(false)}>About</a>
-        <button onClick={() => openInfo('stores')}>Stores</button>
-        <button onClick={() => openInfo('contact')}>Contact</button>
+        <a href="#shop" onClick={() => setMenuOpen(false)}><RollText>Shop</RollText></a>
+        <button onClick={() => openInfo('wholesale')}><RollText>Wholesale</RollText></button>
+        <a href="#story" onClick={() => setMenuOpen(false)}><RollText>About</RollText></a>
+        <button onClick={() => openInfo('stores')}><RollText>Stores</RollText></button>
+        <button onClick={() => openInfo('contact')}><RollText>Contact</RollText></button>
       </nav>
-      <button className="header-cart" onClick={() => { setMenuOpen(false); setDialog({ kind: 'cart' }); }} aria-label={`Open cart, ${count} ${count === 1 ? 'item' : 'items'}`}>Cart({count})</button>
+      <a className="header-shop solid-button" href="#shop" onClick={() => setMenuOpen(false)}>Get sauce</a>
+      <button className="header-cart" onClick={() => { setMenuOpen(false); setDialog({ kind: 'cart' }); }} aria-label={`Open cart, ${count} ${count === 1 ? 'item' : 'items'}`}><span className="cart-label">Cart({count})</span><svg className="cart-icon" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10h20l-3 14H7zM9 11l5-9 5 9M11 14v7M17 14v7" /></svg><span className="cart-badge" aria-hidden="true">{count || ''}</span></button>
       <button id="menu-toggle" className="menu-toggle" aria-controls="main-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} onClick={() => setMenuOpen(open => !open)}>{menuOpen ? 'Close −' : 'Menu +'}</button>
     </header>
 
     <main id="main">
-      <section className="hero" id="top" aria-labelledby="hero-title">
-        <img className="hero-peach floating" src={`${A}peach-2.webp`} alt="" width="650" height="650" />
-        <img className="hero-garlic" src={`${A}garlic.webp`} alt="" width="220" height="220" />
-        <h1 id="hero-title">Our BBQ sauces use real, natural stuff<br className="desktop-break" /> like it’s the 1800s<span className="sauce-splat" aria-hidden="true">✹</span>.</h1>
-        <p className="hero-afterword">Slap it on anything you grill and act surprised when people think you can cook.</p>
-        <a className="scroll-link" href="#ingredients" aria-label="Explore our ingredients">↓</a>
-      </section>
+      <Hero products={PRODUCTS} ready={!splash} />
+      <NaturalIntro />
 
-      <section className="ingredients" id="ingredients" aria-label="The good stuff, nothing else">
+      <section className="ingredients motion-scene" id="ingredients" aria-label="The good stuff, nothing else"><div className="ingredients-sticky">
         <img className="ingredient-fruit tomato floating" src={`${A}tomato.webp`} alt="" loading="lazy" />
         <img className="ingredient-fruit onion" src={`${A}onion.webp`} alt="" loading="lazy" />
         <img className="ingredient-fruit peach floating" src={`${A}fruit-peach.webp`} alt="" loading="lazy" />
         <img className="ingredient-fruit pineapple" src={`${A}fruit-pineapple.webp`} alt="" loading="lazy" />
+        <img className="ingredient-fruit ingredient-cherry" src={`${A}fruit-cherry.webp`} alt="" loading="lazy" /><img className="ingredient-fruit ingredient-pepper" src={`${A}fruit-habanero.webp`} alt="" loading="lazy" />
         <div className="ingredient-accordion">
           {QUALITIES.map((quality, index) => <div className={`quality ${openQuality === index ? 'is-open' : ''}`} key={quality.title}>
             <h2><button aria-expanded={openQuality === index} aria-controls={`quality-panel-${index}`} onClick={() => setOpenQuality(openQuality === index ? null : index)}><span aria-hidden="true">•</span>{quality.title}<span aria-hidden="true">•</span></button></h2>
-            <div className="quality-panel" id={`quality-panel-${index}`} hidden={openQuality !== index}>
-              <img src={`${A}${quality.icon}`} alt="" width="90" height="90" loading="lazy" /><p>{quality.text}</p>
+            <div className="quality-panel" id={`quality-panel-${index}`} aria-hidden={openQuality !== index}><div className="quality-panel-content">
+              <img src={`${A}${quality.icon}`} alt="" width="90" height="90" loading="lazy" /><p>{quality.text}</p></div>
             </div>
           </div>)}
         </div>
-      </section>
+      </div></section>
 
-      <section className="shop" id="shop" aria-labelledby="shop-title">
-        <h2 className="section-heading outline" id="shop-title">Choose your weapon</h2>
+      <section className="shop motion-scene" id="shop" aria-labelledby="shop-title">
+        <h2 className="section-heading" id="shop-title"><span>Choose your</span><span className="outline">Weapon</span></h2>
         <div className="product-grid">
           {PRODUCTS.map(product => <article className="product-card" key={product.id} style={{ '--product-color': product.color }}>
             <h3>{product.name}</h3>
@@ -161,37 +166,38 @@ export default function App() {
         </div>
       </section>
 
-      <section className="pack-section" id="build-pack" aria-labelledby="pack-title">
+      <section className="pack-section motion-scene" id="build-pack" aria-labelledby="pack-title">
         <div className="pack-copy"><h2 id="pack-title">Build your<br />3 Pack &amp;<br /><span className="outline">Get 1 free</span></h2>
           <div className="pack-choices">{PRODUCTS.map(product => {
-            const chosen = selected.filter(id => id === product.id).length;
-            return <div className="pack-option" key={product.id}><h3>{product.short}</h3><button className="pack-choice" style={{ '--product-color': product.color }} onClick={() => setSelected(current => current.length < 3 ? [...current, product.id] : current)} disabled={selected.length >= 3} aria-label={`Add ${product.short} to three-pack`}><img src={`${A}${product.id}.webp`} alt="" width="80" height="200" loading="lazy" /><span className="pack-choice-count" aria-hidden="true">{chosen || '+'}</span></button></div>;
+            const chosen = selected.filter(item => item.id === product.id).length;
+            return <div className="pack-option" key={product.id}><h3>{product.short}</h3><button className="pack-choice" style={{ '--product-color': product.color }} onClick={() => chooseBottle(product.id)} disabled={selected.length >= 3} aria-label={`Add ${product.short} to three-pack`}><img src={`${A}${product.id}.webp`} alt="" width="80" height="200" loading="lazy" /><span className="pack-choice-count" aria-hidden="true">{chosen || '+'}</span></button></div>;
           })}</div>
           <p className="pack-help" role="status" aria-live="polite">{selected.length === 3 ? 'Your trio is ready. Add it to your cart.' : `Choose ${3 - selected.length} ${selected.length === 2 ? 'more bottle' : 'bottles'}. Mix, match, make it yours.`}</p>
         </div>
         <div className={`pack-preview ${selected.length === 3 ? 'is-full' : ''}`}>
           <div className="pack-bottles">{Array.from({ length: 3 }, (_, index) => {
-            const product = getProduct(selected[index]);
-            return <div key={index} className={`pack-slot pack-slot-${index} ${product ? 'is-selected' : ''}`}>{product ? <><img src={`${A}${product.id}.webp`} alt={`${product.short}, selected bottle ${index + 1}`} width="130" height="340" /><button className="remove-bottle" aria-label={`Remove ${product.short} from pack, slot ${index + 1}`} onClick={() => setSelected(current => current.filter((_, i) => i !== index))}>×</button></> : <BottleGhost />}</div>;
+            const product = getProduct(selected[index]?.id);
+            return <div key={selected[index]?.key || `empty-${index}`} className={`pack-slot pack-slot-${index} ${product ? 'is-selected' : ''}`}>{product ? <><img src={`${A}${product.id}.webp`} alt={`${product.short}, selected bottle ${index + 1}`} width="130" height="340" /><button className="remove-bottle" aria-label={`Remove ${product.short} from pack, slot ${index + 1}`} onClick={() => setSelected(current => current.filter((_, i) => i !== index))}>×</button></> : <BottleGhost />}</div>;
           })}</div>
           <button className="solid-button pack-add" disabled={selected.length !== 3} onClick={addPack}>{selected.length === 3 ? 'Add to cart $24.00' : `Add ${3 - selected.length} more`}</button>
         </div>
       </section>
 
-      <section className="story" id="story" aria-labelledby="story-title">
-        <div className="story-intro"><h2 id="story-title">Why Bucks Sauce</h2><p>We make small-batch BBQ sauce because big-batch tastes like sadness. We’re ending boring BBQ.</p></div>
-        <div className="story-values">
-          <article className="story-value"><span className="story-number outline" aria-hidden="true">01</span><img className="story-fruit" src={`${A}fruit-habanero.webp`} alt="" loading="lazy" /><h3>• Small batches •</h3><p>Small runs. Slow simmering. Constant taste checks. Every batch gets the attention good sauce deserves.</p></article>
-          <article className="story-value"><span className="story-number outline" aria-hidden="true">02</span><img className="story-fruit garlic" src={`${A}garlic.webp`} alt="" loading="lazy" /><h3>• Real ingredients •</h3><p>Real fruit. Fresh peppers. No powders. No syrups. No shortcuts. Fruit gets chopped, peppers get sliced, spices get blended by hand.</p></article>
-          <article className="story-value"><span className="story-number outline" aria-hidden="true">03</span><img className="story-fruit" src={`${A}fruit-cherry.webp`} alt="" loading="lazy" /><h3>• Big flavor •</h3><p>Sweet, smoky, tangy and just enough trouble. Four bold sauces. Plenty of ways to make dinner interesting.</p></article>
+      <section className="story motion-scene" id="story" aria-labelledby="story-title">
+        <div className="story-intro"><h2 id="story-title" aria-label="Why Bucks Sauce">{'Why Bucks Sauce'.split('').map((letter,index)=><span key={index} aria-hidden="true" style={{transform:`translateY(${(index-7)*(index-7)*.75}px) rotate(${(index-7)*2.5}deg)`}}>{letter}</span>)}</h2><p>We make small-batch BBQ sauce because big-batch tastes like sadness. We’re ending boring BBQ.</p></div>
+        <div className="story-motion" id="story-motion"><div className="story-values motion-scene"><FruitCharacter kind="garlic" className="story-mascot" />
+          <article className="story-value"><span className="story-number outline" aria-hidden="true">01</span><h3>• Small batches •</h3><p>Small runs. Slow simmering. Constant taste checks. Every batch gets the attention good sauce deserves.</p></article>
+          <article className="story-value"><span className="story-number outline" aria-hidden="true">02</span><h3>• Real ingredients •</h3><p>Real fruit. Fresh peppers. No powders. No syrups. No shortcuts. Fruit gets chopped, peppers get sliced, spices get blended by hand.</p></article>
+          <article className="story-value"><span className="story-number outline" aria-hidden="true">03</span><h3>• Oh, this? •</h3><p>Philly Hot Sauce Fest 2026 — “Best Sauce on a Philly Cheesesteak” (2nd Place). Not bad for our first event.</p></article>
         </div>
-      </section>
+      </div></section>
 
-      <section className="recipes" id="recipes" aria-labelledby="recipes-title"><div className="recipes-heading"><h2 id="recipes-title">Good sauce.<br />Great company.</h2><p>A little inspiration for your next cookout.</p></div><div className="recipe-grid">{RECIPES.map((recipe, index) => <button className="recipe-tile" key={recipe.title} onClick={() => setDialog({ kind: 'recipe', recipe })} aria-label={`Open ${recipe.title} recipe`}><img src={`${A}${recipe.image}`} alt={index === 0 ? 'Cooking inspiration with Bucks Sauce' : index === 1 ? 'Barbecue chicken skewers on the grill' : 'Pineapple and vegetables served over rice'} loading="lazy" width="600" height="800" /><span className="recipe-play" aria-hidden="true">↗</span><span className="recipe-caption"><small>{recipe.tag}</small><strong>{recipe.title}</strong></span></button>)}</div></section>
+      <section className="recipes motion-scene" id="recipes" aria-labelledby="recipes-title"><div className="recipes-heading"><h2 id="recipes-title"><span className="outline">Reviews</span></h2><p>A little inspiration for your next cookout.</p></div><div className="recipe-grid">{RECIPES.map((recipe, index) => <button className="recipe-tile" key={recipe.title} onClick={() => setDialog({ kind: 'recipe', recipe })} onPointerEnter={() => { document.querySelector('.recipe-cursor').dataset.active = 'true'; }} onPointerLeave={() => { document.querySelector('.recipe-cursor').dataset.active = 'false'; }} aria-label={`Open ${recipe.title} recipe`}><video data-src={`${A}recipe-${index + 1}.mp4`} poster={`${A}${recipe.image}`} muted loop playsInline preload="none" aria-label={recipe.title} width="600" height="800" /><span className="recipe-play" aria-hidden="true">↗</span><span className="recipe-caption"><small>{recipe.tag}</small><strong>{recipe.title}</strong></span></button>)}</div></section>
     </main>
 
     <footer id="footer"><div className="footer-main"><a className="footer-brand" href="#top" aria-label="Bucks Sauce back to top"><img src={`${A}logo.svg`} alt="Bucks Sauce" width="118" height="142" loading="lazy" /></a><nav className="footer-nav" aria-label="Footer navigation"><a href="#shop">Shop <Arrow /></a><button onClick={() => openInfo('wholesale')}>Become a retailer <Arrow /></button><a href="#story">About <Arrow /></a><button onClick={() => setDialog({ kind: 'faq' })}>FAQ <Arrow /></button><button onClick={() => openInfo('contact')}>Contact <Arrow /></button></nav><div className="club"><h2>Join the Bucks Club</h2><p>New flavors. Restocks. Fire recipes. Merch drops.</p><form onSubmit={saveClub}><label className="sr-only" htmlFor="club-email">Your email address</label><input id="club-email" type="email" required value={email} onChange={event => { setEmail(event.target.value); setClubSaved(false); }} placeholder="Your email..." autoComplete="email" /><button aria-label="Save email for the Bucks Club demo"><Arrow /></button></form><p className="demo-note" role="status">{clubSaved ? 'Saved on this device. This demo does not send emails.' : 'Demo signup · saved on this device only.'}</p></div><div className="social-links"><button onClick={() => setDialog({ kind: 'social' })} aria-label="Instagram information">◎</button><button onClick={() => setDialog({ kind: 'social' })} aria-label="Facebook information">f</button></div></div><div className="footer-bottom"><span>© 2026. Bucks Sauce Co. All rights reserved.</span><span>Independent storefront recreation · Demo only</span></div></footer>
 
+    <div className="recipe-cursor" aria-hidden="true">View ↗</div>
     {notice && <div className="toast" role="status"><span aria-hidden="true">✓</span>{notice.text}</div>}
     {dialog && <Modal key={dialog.kind} title={dialog.kind === 'cart' ? 'Your sauce stash' : dialog.kind === 'product' ? dialog.product.name : dialog.kind === 'recipe' ? dialog.recipe.title : dialog.kind === 'checkout' ? 'A taste of checkout' : dialog.kind === 'faq' ? 'Burning questions' : dialog.kind === 'wholesale' ? 'Sauce for your shelves' : dialog.kind === 'stores' ? 'Find your sauce' : dialog.kind === 'social' ? 'Keep it saucy' : 'Let’s talk sauce'} onClose={() => setDialog(null)} wide={dialog.kind === 'product' || dialog.kind === 'recipe'}>
       {dialog.kind === 'cart' && <div className="cart-content">{cart.length === 0 ? <div className="empty-cart"><BottleGhost /><h3>Your bottle is… empty.</h3><p>Good things come to those who sauce.</p><button className="solid-button" onClick={() => { setDialog(null); document.getElementById('shop').scrollIntoView(); }}>Add some sauce <Arrow /></button></div> : <><ul className="cart-lines">{cart.map(line => <li key={line.key} className="cart-line"><div className="cart-bottle-art">{line.bottles.map((id, i) => <img key={`${id}-${i}`} src={`${A}${id}.webp`} alt="" width="45" height="118" />)}</div><div className="cart-line-info"><h3>{line.kind === 'pack' ? 'Your custom 3-pack' : getProduct(line.bottles[0]).name}</h3>{line.kind === 'pack' && <p>{line.bottles.map(id => getProduct(id).short).join(' · ')}</p>}<strong>{money(line.kind === 'pack' ? 24 : 12)}</strong><div className="quantity-control"><button onClick={() => changeQuantity(line.key, -1)} aria-label={`Decrease ${line.kind === 'pack' ? 'three-pack' : getProduct(line.bottles[0]).short} quantity`}>−</button><span aria-label="Quantity">{line.quantity}</span><button onClick={() => changeQuantity(line.key, 1)} aria-label={`Increase ${line.kind === 'pack' ? 'three-pack' : getProduct(line.bottles[0]).short} quantity`} disabled={line.quantity >= 99}>+</button><button className="remove-line" onClick={() => setCart(current => current.filter(item => item.key !== line.key))}>Remove</button></div></div><span className="line-total">{money((line.kind === 'pack' ? 24 : 12) * line.quantity)}</span></li>)}</ul><div className="cart-total"><span>Subtotal</span><strong>{money(total)}</strong></div><p className="demo-note">Demo cart. No shipping, payment or order will be processed.</p><button className="solid-button checkout-button" onClick={() => setDialog({ kind: 'checkout' })}>Preview checkout <Arrow /></button></>}</div>}
