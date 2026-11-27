@@ -30,25 +30,42 @@ function readCart() {
   try {
     const saved = JSON.parse(localStorage.getItem('bucks-demo-cart') || '[]');
     if (!Array.isArray(saved)) return [];
-    return saved.filter(line => (line.kind === 'single' || line.kind === 'pack') && Array.isArray(line.bottles) && line.bottles.every(id => getProduct(id)) && line.bottles.length === (line.kind === 'pack' ? 3 : 1) && Number.isInteger(line.quantity) && line.quantity > 0 && line.quantity <= 99).map(line => ({ ...line, key: `${line.kind}-${line.bottles.join('-')}` }));
+    const lines = new Map();
+    for (const line of saved) {
+      if (!line || typeof line !== 'object' || !['single', 'pack'].includes(line.kind) || !Array.isArray(line.bottles) || line.bottles.length !== (line.kind === 'pack' ? 3 : 1) || !line.bottles.every(id => getProduct(id)) || !Number.isInteger(line.quantity) || line.quantity < 1) continue;
+      const key = `${line.kind}-${line.bottles.join('-')}`;
+      const quantity = Math.min(99, (lines.get(key)?.quantity || 0) + line.quantity);
+      lines.set(key, { key, kind: line.kind, bottles: [...line.bottles], quantity });
+    }
+    return [...lines.values()];
   } catch { return []; }
 }
 
 function Arrow({ diagonal = false }) { return <span aria-hidden="true">{diagonal ? '↗' : '→'}</span>; }
 
-function Modal({ title, onClose, children, wide = false }) {
+function Modal({ title, onClose, children, wide = false, restoreFocusRef }) {
   const ref = useRef(null);
   useEffect(() => {
-    const previous = document.activeElement;
+    const previous = restoreFocusRef.current || document.activeElement;
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     ref.current.showModal();
+    ref.current.querySelector('.round-button')?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = oldOverflow;
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      const target = [previous, document.querySelector('.header-cart'), document.getElementById('menu-toggle'), document.querySelector('.brand')].find(element => element instanceof HTMLElement && element.isConnected && element.getClientRects().length && !element.matches(':disabled, [inert]'));
+      target?.focus({ preventScroll: true });
     };
   }, []);
-  return <dialog ref={ref} className={`modal ${wide ? 'modal-wide' : ''}`} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+  function containFocus(event) {
+    if (event.key !== 'Tab') return;
+    const controls = [...ref.current.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length);
+    const first = controls[0], last = controls.at(-1);
+    if (!first) { event.preventDefault(); return; }
+    if (event.shiftKey && (document.activeElement === first || !ref.current.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && (document.activeElement === last || !ref.current.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+  }
+  return <dialog ref={ref} className={`modal ${wide ? 'modal-wide' : ''}`} aria-labelledby="modal-title" onKeyDown={containFocus} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="modal-inner">
       <div className="modal-heading"><h2 id="modal-title">{title}</h2><button className="round-button" aria-label="Close dialog" onClick={onClose} autoFocus>×</button></div>
       {children}
@@ -65,6 +82,7 @@ export default function App() {
   const [openQuality, setOpenQuality] = useState(0);
   const [selected, setSelected] = useState([]);
   const selectionId = useRef(0);
+  const dialogTrigger = useRef(null);
   useScrollChoreography(setOpenQuality);
   const [cart, setCart] = useState(readCart);
   const [dialog, setDialog] = useState(null);
@@ -74,6 +92,19 @@ export default function App() {
   const [splash, setSplash] = useState(true);
   const count = cart.reduce((n, line) => n + line.quantity, 0);
   const total = cart.reduce((n, line) => n + (line.kind === 'pack' ? 24 : 12) * line.quantity, 0);
+
+  useEffect(() => {
+    // Safari does not focus buttons on pointer clicks. Remember the opening
+    // control explicitly, without replacing it during a dialog's own steps.
+    const remember = event => {
+      const control = event.target.closest('button, a[href], input, select, textarea, [tabindex]');
+      if (control && !control.closest('dialog')) dialogTrigger.current = control;
+    };
+    const keyboard = event => { if (!event.target.closest('dialog')) dialogTrigger.current = null; };
+    document.addEventListener('pointerdown', remember, true);
+    document.addEventListener('keydown', keyboard, true);
+    return () => { document.removeEventListener('pointerdown', remember, true); document.removeEventListener('keydown', keyboard, true); };
+  }, []);
 
   useEffect(() => { try { localStorage.setItem('bucks-demo-cart', JSON.stringify(cart)); } catch { /* Cart still works for this visit. */ } }, [cart]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 3500); return () => clearTimeout(timer); }, [notice]);
@@ -88,6 +119,10 @@ export default function App() {
   function announce(text) { setNotice({ text, time: Date.now() }); }
   function addToCart(kind, bottles) {
     const key = `${kind}-${bottles.join('-')}`;
+    if (cart.some(line => line.key === key && line.quantity >= 99)) {
+      announce('You already have the maximum of 99 of this item in your cart.');
+      return;
+    }
     setCart(current => {
       const found = current.find(line => line.key === key);
       if (found) return current.map(line => line.key === key ? { ...line, quantity: Math.min(99, line.quantity + 1) } : line);
@@ -135,7 +170,7 @@ export default function App() {
       <button id="menu-toggle" className="menu-toggle" aria-controls="main-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} onClick={() => setMenuOpen(open => !open)}>{menuOpen ? 'Close −' : 'Menu +'}</button>
     </header>
 
-    <main id="main">
+    <main id="main" tabIndex="-1">
       <Hero products={PRODUCTS} ready={!splash} />
       <NaturalIntro />
 
@@ -199,7 +234,7 @@ export default function App() {
 
     <div className="recipe-cursor" aria-hidden="true">View ↗</div>
     {notice && <div className="toast" role="status"><span aria-hidden="true">✓</span>{notice.text}</div>}
-    {dialog && <Modal key={dialog.kind} title={dialog.kind === 'cart' ? 'Your sauce stash' : dialog.kind === 'product' ? dialog.product.name : dialog.kind === 'recipe' ? dialog.recipe.title : dialog.kind === 'checkout' ? 'A taste of checkout' : dialog.kind === 'faq' ? 'Burning questions' : dialog.kind === 'wholesale' ? 'Sauce for your shelves' : dialog.kind === 'stores' ? 'Find your sauce' : dialog.kind === 'social' ? 'Keep it saucy' : 'Let’s talk sauce'} onClose={() => setDialog(null)} wide={dialog.kind === 'product' || dialog.kind === 'recipe'}>
+    {dialog && <Modal key={dialog.kind} restoreFocusRef={dialogTrigger} title={dialog.kind === 'cart' ? 'Your sauce stash' : dialog.kind === 'product' ? dialog.product.name : dialog.kind === 'recipe' ? dialog.recipe.title : dialog.kind === 'checkout' ? 'A taste of checkout' : dialog.kind === 'faq' ? 'Burning questions' : dialog.kind === 'wholesale' ? 'Sauce for your shelves' : dialog.kind === 'stores' ? 'Find your sauce' : dialog.kind === 'social' ? 'Keep it saucy' : 'Let’s talk sauce'} onClose={() => setDialog(null)} wide={dialog.kind === 'product' || dialog.kind === 'recipe'}>
       {dialog.kind === 'cart' && <div className="cart-content">{cart.length === 0 ? <div className="empty-cart"><BottleGhost /><h3>Your bottle is… empty.</h3><p>Good things come to those who sauce.</p><button className="solid-button" onClick={() => { setDialog(null); document.getElementById('shop').scrollIntoView(); }}>Add some sauce <Arrow /></button></div> : <><ul className="cart-lines">{cart.map(line => <li key={line.key} className="cart-line"><div className="cart-bottle-art">{line.bottles.map((id, i) => <img key={`${id}-${i}`} src={`${A}${id}.webp`} alt="" width="45" height="118" />)}</div><div className="cart-line-info"><h3>{line.kind === 'pack' ? 'Your custom 3-pack' : getProduct(line.bottles[0]).name}</h3>{line.kind === 'pack' && <p>{line.bottles.map(id => getProduct(id).short).join(' · ')}</p>}<strong>{money(line.kind === 'pack' ? 24 : 12)}</strong><div className="quantity-control"><button onClick={() => changeQuantity(line.key, -1)} aria-label={`Decrease ${line.kind === 'pack' ? 'three-pack' : getProduct(line.bottles[0]).short} quantity`}>−</button><span aria-label="Quantity">{line.quantity}</span><button onClick={() => changeQuantity(line.key, 1)} aria-label={`Increase ${line.kind === 'pack' ? 'three-pack' : getProduct(line.bottles[0]).short} quantity`} disabled={line.quantity >= 99}>+</button><button className="remove-line" onClick={() => setCart(current => current.filter(item => item.key !== line.key))}>Remove</button></div></div><span className="line-total">{money((line.kind === 'pack' ? 24 : 12) * line.quantity)}</span></li>)}</ul><div className="cart-total"><span>Subtotal</span><strong>{money(total)}</strong></div><p className="demo-note">Demo cart. No shipping, payment or order will be processed.</p><button className="solid-button checkout-button" onClick={() => setDialog({ kind: 'checkout' })}>Preview checkout <Arrow /></button></>}</div>}
       {dialog.kind === 'product' && <div className="product-detail"><div className="detail-art" style={{ background: dialog.product.color }}><img src={`${A}${dialog.product.id}.webp`} alt={`${dialog.product.name} bottle`} /></div><div><p className="eyebrow">Small batch. Big personality.</p><h3>{dialog.product.heat}</h3><p>{dialog.product.description}</p><p>One bottle · $12.00</p><button className="solid-button" onClick={() => { addToCart('single', [dialog.product.id]); setDialog({ kind: 'cart' }); }}>Add to cart <span>$12.00</span></button><button className="text-button" onClick={() => { setDialog(null); document.getElementById('build-pack').scrollIntoView(); }}>Or build your three-pack <Arrow /></button></div></div>}
       {dialog.kind === 'recipe' && <div className="recipe-detail"><img src={`${A}${dialog.recipe.image}`} alt={dialog.recipe.title} /><div><p className="eyebrow">Made for good sauce</p><h3>{dialog.recipe.sauce}</h3><ol>{dialog.recipe.steps.map(step => <li key={step}>{step}</li>)}</ol><p className="demo-note">A simple serving idea for this website demo.</p><button className="solid-button" onClick={() => { setDialog(null); document.getElementById('shop').scrollIntoView(); }}>Find your sauce <Arrow /></button></div></div>}

@@ -7,7 +7,7 @@ const clamp=value=>Math.max(0,Math.min(1,value));
 export default function useScrollChoreography(onQuality){
   useEffect(()=>{
     const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-    const desktop=matchMedia('(min-width: 761px)');
+    const desktop=matchMedia('(min-width: 761px) and (min-height: 620px)');
     const showcase=document.querySelector('.hero-showcase');
     const natural=document.querySelector('.natural-intro');
     const words=[...document.querySelectorAll('.natural-word')];
@@ -35,7 +35,7 @@ export default function useScrollChoreography(onQuality){
       cards.forEach((card,i)=>{const r=card.getBoundingClientRect();if(r.top<vh&&r.bottom>0)card.style.setProperty('--reveal',clamp((vh*.96-r.top-i*24)/(vh*.46)).toFixed(4));});
       const p=pack?.getBoundingClientRect();if(p&&p.top<vh&&p.bottom>0)pack.style.setProperty('--pack-reveal',clamp((vh-p.top)/(vh*.7)).toFixed(4));
       const heading=storyHeading?.getBoundingClientRect();if(heading&&heading.top<vh&&heading.bottom>0)storyHeading.style.setProperty('--heading-p',clamp((vh-heading.top)/(vh*.65)).toFixed(4));
-      const s=story?.getBoundingClientRect();if(s&&s.top<vh&&s.bottom>0&&desktop.matches){const p=clamp(-s.top/(s.height-vh))*2;story.style.setProperty('--story-progress',p.toFixed(4));values.forEach((value,i)=>{const delta=i-p;value.style.transform=`translate3d(calc(-50% + ${delta*88}vw),${Math.abs(delta)*12}vh,0) rotate(${delta*15}deg)`;});}
+      const s=story?.getBoundingClientRect();if(s&&s.top<vh&&s.bottom>0&&desktop.matches){const p=clamp(-s.top/(s.height-vh))*2;story.style.setProperty('--story-progress',p.toFixed(4));values.forEach((value,i)=>{const delta=i-p;value.style.transform=`translate3d(calc(-50% + ${delta*76}vw),${Math.abs(delta)*12}vh,0) rotate(${delta*15}deg)`;});}
     }
     function schedule(){dirty=true;if(!frame)frame=requestAnimationFrame(update);}
     function pointer(event){mouse={x:event.clientX,y:event.clientY};if(!frame)frame=requestAnimationFrame(update);}

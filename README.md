@@ -53,3 +53,7 @@ The original live site was inspected in Chrome at initial load and across its sc
 - Reduced motion shows readable static content and removes the long pin ranges, character loops and video autoplay. Phone layouts use a natural document flow for ingredients and stories.
 
 Motion uses native CSS, Pointer Events, IntersectionObserver and event-scheduled requestAnimationFrame. No animation dependency was added.
+
+## Structured QA
+
+Validated in Chrome at 1440×900, 768×1024, 393×852, 320×740 and 844×390, plus Firefox desktop and WebKit phone. Coverage includes native anchors through pinned scenes, all product and pack controls, cart persistence and malformed storage, keyboard focus and dialog dismissal, local newsletter behavior, asset loading, media pause/resume and reduced motion. Invalid cart rows are ignored individually, duplicate rows merge, and quantity-limit feedback remains accurate. Short landscape windows use readable document flow. No real orders, payments, emails or external writes are made.
